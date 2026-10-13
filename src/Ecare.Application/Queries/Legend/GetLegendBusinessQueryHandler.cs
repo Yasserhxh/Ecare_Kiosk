@@ -96,17 +96,27 @@ SELECT
         ELSE 'Simple'
     END                           AS TypeCommande
 FROM dbo.Ecare_Order_Legend
-OUTER APPLY (
-    SELECT TOP (1) a.OperationType
-    FROM dbo.SapOrderArchives a
-    WHERE a.IsSuccess = 1
-      AND a.OperationType IS NOT NULL
-      AND a.SalesDocument IS NOT NULL
-      -- SalesDocument SAP peut être stocké avec ou sans zéros de tête ('0118012786' vs '118012786')
-      AND (a.SalesDocument = Ecare_Order_Legend.CodeSapCommande
-           OR TRY_CONVERT(BIGINT, a.SalesDocument) = TRY_CONVERT(BIGINT, Ecare_Order_Legend.CodeSapCommande))
-    ORDER BY a.Id DESC
+-- Dernière archive par document, calculée en UNE passe puis jointe (hash join) : l'ancien
+-- OUTER APPLY rescannait SapOrderArchives pour chaque ligne (OR + TRY_CONVERT non indexables).
+-- SalesDocument SAP peut être stocké avec ou sans zéros de tête ('0118012786' vs '118012786') :
+-- la clé est la valeur numérique si le document est numérique, sinon la valeur brute.
+LEFT JOIN (
+    SELECT x.DocKey, x.OperationType
+    FROM (
+        SELECT
+            COALESCE(CONVERT(NVARCHAR(30), TRY_CONVERT(BIGINT, a.SalesDocument)), a.SalesDocument) AS DocKey,
+            a.OperationType,
+            ROW_NUMBER() OVER (
+                PARTITION BY COALESCE(CONVERT(NVARCHAR(30), TRY_CONVERT(BIGINT, a.SalesDocument)), a.SalesDocument)
+                ORDER BY a.Id DESC) AS rn
+        FROM dbo.SapOrderArchives a
+        WHERE a.IsSuccess = 1
+          AND a.OperationType IS NOT NULL
+          AND a.SalesDocument IS NOT NULL
+    ) x
+    WHERE x.rn = 1
 ) arch
+    ON arch.DocKey = COALESCE(CONVERT(NVARCHAR(30), TRY_CONVERT(BIGINT, Ecare_Order_Legend.CodeSapCommande)), Ecare_Order_Legend.CodeSapCommande)
 WHERE 1 = 1
 ");
 
@@ -204,11 +214,9 @@ WHERE 1 = 1
 
         sql.Append(" ORDER BY ParkingAt DESC");
 
+        // ct => la requête SQL est annulée quand le client abandonne (filtres modifiés, onglet fermé).
         var data = await _uow.Connection.QueryAsync<LegendBusinessRow>(
-            sql.ToString(),
-            p,
-            _uow.Transaction
-        );
+            new CommandDefinition(sql.ToString(), p, _uow.Transaction, cancellationToken: ct));
 
         await _uow.CommitAsync(ct);
 
