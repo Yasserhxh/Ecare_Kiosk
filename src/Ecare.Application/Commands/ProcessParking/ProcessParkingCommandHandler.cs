@@ -70,7 +70,7 @@ public sealed class ProcessParkingCommandHandler
                 const string sql = @"
 UPDATE dbo.Ecare_Order_Legend
 SET Step = 1,
-    ParkingAt = @Now
+    ParkingAt = CONVERT(datetime, SYSDATETIMEOFFSET() AT TIME ZONE 'Morocco Standard Time')
 WHERE
     (
         @LegendId IS NOT NULL
@@ -90,7 +90,6 @@ WHERE
                     {
                         LegendId = r.LegendId,
                         Slv = r.Slv,
-                        Now = MoroccoClock.Now,
                         BonDeCommande = r.BonDeCommande
                     },
                     _uow.Transaction
@@ -146,11 +145,11 @@ SELECT
     ce.CodeTransporteurSap,
     ce.TransporteurName,
     ce.PermisConducteur,
-    @Now,
+    CONVERT(datetime, SYSDATETIMEOFFSET() AT TIME ZONE 'Morocco Standard Time'),
     1,
     ce.PTAC,
     ce.TARE,
-    @Now2
+    CONVERT(datetime, SYSDATETIMEOFFSET() AT TIME ZONE 'Morocco Standard Time')
 FROM (SELECT 1 AS x) d
 OUTER APPLY
 (
@@ -177,8 +176,6 @@ OUTER APPLY
                         Slv = r.Slv,
                         r.TypeCamion,
                         r.NombrePlombs,
-                        Now = MoroccoClock.Now,
-                        Now2 = MoroccoClock.Now,
                     },
                     _uow.Transaction
                 );
@@ -358,9 +355,9 @@ VALUES
     @CodeSapChantier,
     @CodeSapClient,
 
-    @Now,
+    CONVERT(datetime, SYSDATETIMEOFFSET() AT TIME ZONE 'Morocco Standard Time'),
     1,
-    @Now2,
+    CONVERT(datetime, SYSDATETIMEOFFSET() AT TIME ZONE 'Morocco Standard Time'),
     @ChequeImage,
     @Chauffeur,
     @PermisDeConduite
@@ -391,8 +388,6 @@ VALUES
                         r.CodeSapChantier,
                         r.CodeSapClient,
 
-                        Now = MoroccoClock.Now,
-                        Now2 = MoroccoClock.Now,
                         ChequeImage = r.ChequeImage,
                         Chauffeur = r.Chauffeur,
                         PermisDeConduite = string.IsNullOrWhiteSpace(permisDeConduite) ? null : permisDeConduite

@@ -113,7 +113,6 @@ namespace Ecare.Application.Commands.MergeParkingWithSap
 
                 var targetId = sapHasProgress ? sapId.Value : parkingId.Value;
                 var deleteId = sapHasProgress ? parkingId.Value : sapId.Value;
-                var now = MoroccoClock.Now;
 
                 const string sqlMergeIntoTarget = @"
                 UPDATE dbo.Ecare_Order_Legend
@@ -167,9 +166,11 @@ namespace Ecare.Application.Commands.MergeParkingWithSap
                     PermisDeConduite    = COALESCE(@PermisDeConduite, PermisDeConduite),
                     PTAC                = COALESCE(@PTAC, PTAC),
                     TARE                = COALESCE(@TARE, TARE),
-                    ParkingAt           = COALESCE(ParkingAt, @ParkingAt),
-                    AddedToQueueAt      = COALESCE(AddedToQueueAt, @AddedToQueueAt),
-                    DateAffectation     = COALESCE(DateAffectation, @DateAffectation),
+                    ParkingAt           = COALESCE(ParkingAt, @ParkingAt, CONVERT(datetime, SYSDATETIMEOFFSET() AT TIME ZONE 'Morocco Standard Time')),
+                    AddedToQueueAt      = COALESCE(AddedToQueueAt, @AddedToQueueAt, CONVERT(datetime, SYSDATETIMEOFFSET() AT TIME ZONE 'Morocco Standard Time')),
+                    -- Affectation = the moment a commande is affected to this matricule (this merge).
+                    -- Write-once: COALESCE keeps the first value if the row is ever re-merged.
+                    DateAffectation     = COALESCE(DateAffectation, CONVERT(datetime, SYSDATETIMEOFFSET() AT TIME ZONE 'Morocco Standard Time')),
                     Step                = CASE
                                               WHEN @KeepExistingStep = 1 THEN Step
                                               WHEN Step < 1 THEN 1
@@ -213,11 +214,8 @@ namespace Ecare.Application.Commands.MergeParkingWithSap
                         PermisDeConduite = permis,
                         PTAC = ptac,
                         TARE = tare,
-                        ParkingAt = GetTypedValue<DateTime?>(parking, "ParkingAt") ?? now,
-                        AddedToQueueAt = GetTypedValue<DateTime?>(parking, "AddedToQueueAt") ?? now,
-                        // Affectation = the moment a commande is affected to this matricule (this merge).
-                        // Write-once: COALESCE keeps the first value if the row is ever re-merged.
-                        DateAffectation = now
+                        ParkingAt = GetTypedValue<DateTime?>(parking, "ParkingAt"),
+                        AddedToQueueAt = GetTypedValue<DateTime?>(parking, "AddedToQueueAt")
                     },
                     _uow.Transaction);
 
