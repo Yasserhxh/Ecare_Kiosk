@@ -180,7 +180,7 @@ public sealed class UpdateSecondWeightHandler
                     )
                     OR
                     (
-                        LTRIM(RTRIM(CAST(RFIDCard AS NVARCHAR(50)))) = @RFIDCard
+                        RFIDCard = @RFIDCard
                         AND Matricule = @Matricule
                     )
                 )

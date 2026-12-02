@@ -84,7 +84,7 @@ public sealed class LegendSnapshotHandler
                         ON cim2.Name = lg.Produit2
                     LEFT JOIN dbo.Ecare_Ligne ln
                         ON ln.Nom = lg.Ligne
-                    WHERE CAST(lg.RFIDCard AS NVARCHAR(50)) = @RfidCard
+                    WHERE lg.RFIDCard = @RfidCard
                     ORDER BY lg.Id DESC;
                     """,
                     new { RfidCard = request.RfidCard },

@@ -115,7 +115,7 @@ public sealed class UpdateAfterFirstWeightHandler
                     Ligne,
                     IsPined
                 FROM dbo.Ecare_Order_Legend
-                WHERE LTRIM(RTRIM(CAST(RFIDCard AS NVARCHAR(50)))) = LTRIM(RTRIM(@RfidCard))
+                WHERE RFIDCard = LTRIM(RTRIM(@RfidCard))
                   AND Matricule = @Matricule
                   AND ISNULL(Step, 0) < 5
                 ORDER BY Id DESC;
@@ -465,7 +465,7 @@ public sealed class UpdateAfterFirstWeightHandler
                     OR
                     (
                         @LegendId IS NULL
-                        AND LTRIM(RTRIM(CAST(RFIDCard AS NVARCHAR(50)))) = LTRIM(RTRIM(@RfidCard))
+                        AND RFIDCard = LTRIM(RTRIM(@RfidCard))
                         AND Matricule = @Matricule
                         AND Step = 1
                     );

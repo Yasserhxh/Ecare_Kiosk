@@ -96,27 +96,22 @@ SELECT
         ELSE 'Simple'
     END                           AS TypeCommande
 FROM dbo.Ecare_Order_Legend
--- Dernière archive par document, calculée en UNE passe puis jointe (hash join) : l'ancien
--- OUTER APPLY rescannait SapOrderArchives pour chaque ligne (OR + TRY_CONVERT non indexables).
+-- Dernière archive réussie du document, cherchée commande par commande sur l'index
+-- IX_SapOrderArchives_SalesDocument (seules les commandes de la période sont lues).
 -- SalesDocument SAP peut être stocké avec ou sans zéros de tête ('0118012786' vs '118012786') :
--- la clé est la valeur numérique si le document est numérique, sinon la valeur brute.
-LEFT JOIN (
-    SELECT x.DocKey, x.OperationType
-    FROM (
-        SELECT
-            COALESCE(CONVERT(NVARCHAR(30), TRY_CONVERT(BIGINT, a.SalesDocument)), a.SalesDocument) AS DocKey,
-            a.OperationType,
-            ROW_NUMBER() OVER (
-                PARTITION BY COALESCE(CONVERT(NVARCHAR(30), TRY_CONVERT(BIGINT, a.SalesDocument)), a.SalesDocument)
-                ORDER BY a.Id DESC) AS rn
-        FROM dbo.SapOrderArchives a
-        WHERE a.IsSuccess = 1
-          AND a.OperationType IS NOT NULL
-          AND a.SalesDocument IS NOT NULL
-    ) x
-    WHERE x.rn = 1
+-- on cherche la forme brute, la forme sur 10 chiffres et la forme sans zéros.
+-- La conversion porte sur la valeur de la commande, jamais sur la colonne de l'archive.
+OUTER APPLY (
+    SELECT TOP (1) a.OperationType
+    FROM dbo.SapOrderArchives a
+    WHERE a.IsSuccess = 1
+      AND a.OperationType IS NOT NULL
+      AND a.SalesDocument IN (
+            Ecare_Order_Legend.CodeSapCommande,
+            CONVERT(NVARCHAR(30), TRY_CONVERT(BIGINT, Ecare_Order_Legend.CodeSapCommande)),
+            RIGHT(N'0000000000' + CONVERT(NVARCHAR(30), TRY_CONVERT(BIGINT, Ecare_Order_Legend.CodeSapCommande)), 10))
+    ORDER BY a.Id DESC
 ) arch
-    ON arch.DocKey = COALESCE(CONVERT(NVARCHAR(30), TRY_CONVERT(BIGINT, Ecare_Order_Legend.CodeSapCommande)), Ecare_Order_Legend.CodeSapCommande)
 WHERE 1 = 1
 ");
 
