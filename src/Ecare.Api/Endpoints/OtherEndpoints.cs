@@ -1,4 +1,5 @@
 using Dapper;
+using Ecare.Api.Logging;
 using Ecare.Application.Commands;
 using Ecare.Application.Commands.CreateClientEquipement;
 using Ecare.Application.Commands.NewCard.NewClientEquipment;
@@ -14,6 +15,7 @@ using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Azure.SignalR.Management;
 using System.Data;
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 
@@ -1166,6 +1168,8 @@ ORDER BY t.RawCardNumber ASC, t.TagId DESC;";
         app.MapGet("/api/legend-documents", async (
             [AsParameters] LegendQueryParams q,
             IMediator mediator,
+            IAppLogWriter appLog,
+            HttpContext http,
             CancellationToken ct) =>
         {
             var filters = new Dictionary<string, object>();
@@ -1200,8 +1204,21 @@ ORDER BY t.RawCardNumber ASC, t.TagId DESC;";
                 Filters = filters.Count > 0 ? filters : null
             };
 
-            var result = await mediator.Send(query, ct);
-            return Results.Ok(result);
+            // Page « Documents » : une erreur serveur est écrite dans dbo.Ecare_AppLogs (filtres, durée,
+            // exception) puis relancée — la réponse reste la même erreur 500 qu'avant (06/12/2026).
+            var chrono = Stopwatch.StartNew();
+            try
+            {
+                var result = await mediator.Send(query, ct);
+                return Results.Ok(result);
+            }
+            catch (Exception ex) when (AppErrorLog.ShouldLog(ex, ct))
+            {
+                await appLog.WriteErrorAsync(
+                    AppErrorLog.ForRequest("LegendDocuments", "LEGEND_DOCUMENTS_FAILED", http, chrono.ElapsedMilliseconds, ex),
+                    CancellationToken.None);
+                throw;
+            }
         })
         .WithName("GetLegend")
         .WithTags("Legend")

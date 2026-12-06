@@ -141,6 +141,7 @@ try
         new SqlConnectionFactory(cfg.GetConnectionString("SqlServer")!));
 
     builder.Services.AddScoped<IUnitOfWork, DapperUnitOfWork>();
+    builder.Services.AddSingleton<Ecare.Api.Logging.IAppLogWriter, Ecare.Api.Logging.AppLogWriter>();
 
     Console.WriteLine("✓ Database configured");
 
