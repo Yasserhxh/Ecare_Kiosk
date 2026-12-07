@@ -12,11 +12,13 @@ public sealed class LegendSnapshotHandler
 {
     private readonly IConfiguration _cfg;
     private readonly ILogger<LegendSnapshotHandler> _log;
+    private readonly IProductImageUrlResolver _images;
 
-    public LegendSnapshotHandler(IConfiguration cfg, ILogger<LegendSnapshotHandler> log)
+    public LegendSnapshotHandler(IConfiguration cfg, ILogger<LegendSnapshotHandler> log, IProductImageUrlResolver images)
     {
         _cfg = cfg;
         _log = log;
+        _images = images;
     }
 
     public async Task<Result<LegendSnapshotVm>> Handle(
@@ -96,6 +98,8 @@ public sealed class LegendSnapshotHandler
                 return Result<LegendSnapshotVm>.Fail("NO_DATA");
             }
 
+            row.Produit1Image = _images.Resolve(row.Produit1Image);
+            row.Produit2Image = _images.Resolve(row.Produit2Image);
             return Result<LegendSnapshotVm>.Ok(row);
         }
         catch (Exception ex)

@@ -12,11 +12,13 @@ namespace Ecare.Application.Queries.GetLoadingData;
 public sealed class GetLoadingDataHandler : IRequestHandler<GetLoadingDataQuery, Result<GetLoadingDataVm>>
 {
     private readonly string _connString;
+    private readonly IProductImageUrlResolver _images;
 
-    public GetLoadingDataHandler(IConfiguration cfg)
+    public GetLoadingDataHandler(IConfiguration cfg, IProductImageUrlResolver images)
     {
         _connString = cfg.GetConnectionString("SqlServer")
                       ?? throw new InvalidOperationException("Missing connection string SqlServer");
+        _images = images;
     }
 
     public async Task<Result<GetLoadingDataVm>> Handle(GetLoadingDataQuery request, CancellationToken ct)
@@ -61,7 +63,7 @@ public sealed class GetLoadingDataHandler : IRequestHandler<GetLoadingDataQuery,
                 ProductName: r.ProductName,
                 Quantity: r.Quantity ?? 0,
                 Unite: r.Unite,
-                ImageUrl: r.ImageUrl))
+                ImageUrl: _images.Resolve(r.ImageUrl)))
             .ToList();
 
         // ───────────────────────────────────────────────────────────────────────────────

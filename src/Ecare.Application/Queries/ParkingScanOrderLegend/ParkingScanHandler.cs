@@ -15,15 +15,25 @@ public sealed class ParkingScanHandler
     private readonly IConfiguration _cfg;
     private readonly IHttpClientFactory _httpFactory;
     private readonly ILogger<ParkingScanHandler> _log;
+    private readonly IProductImageUrlResolver _images;
 
     public ParkingScanHandler(
         IConfiguration cfg,
         IHttpClientFactory httpFactory,
-        ILogger<ParkingScanHandler> log)
+        ILogger<ParkingScanHandler> log,
+        IProductImageUrlResolver images)
     {
         _cfg = cfg;
         _httpFactory = httpFactory;
         _log = log;
+        _images = images;
+    }
+
+    private void ResolveImages(OrderLegendVm? order)
+    {
+        if (order is null) return;
+        order.Produit1Image = _images.Resolve(order.Produit1Image);
+        order.Produit2Image = _images.Resolve(order.Produit2Image);
     }
 
     public async Task<Result<ScanResultVm>> Handle(ParkingScanQuery request, CancellationToken ct)
@@ -33,6 +43,7 @@ public sealed class ParkingScanHandler
         try
         {
             var orderFound = await GetSingleActiveOrderByRfidAsync(conn, request.Slv);
+            ResolveImages(orderFound);
 
             if (orderFound != null)
             {
@@ -92,6 +103,8 @@ public sealed class ParkingScanHandler
                         CodeSapClient = (string?)e.CodeClientSAP,
                     }
                 );
+
+                ResolveImages(order);
 
                 if (order != null)
                 {

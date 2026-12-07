@@ -13,11 +13,13 @@ namespace Ecare.Application.Queries.PabEntryScan
     {
         private readonly IConfiguration _cfg;
         private readonly ILogger<PabEntryScanHandler> _log;
+        private readonly IProductImageUrlResolver _images;
 
-        public PabEntryScanHandler(IConfiguration cfg, ILogger<PabEntryScanHandler> log)
+        public PabEntryScanHandler(IConfiguration cfg, ILogger<PabEntryScanHandler> log, IProductImageUrlResolver images)
         {
             _cfg = cfg;
             _log = log;
+            _images = images;
         }
 
         public async Task<Result<PabEntryScanVm>> Handle(
@@ -95,6 +97,8 @@ namespace Ecare.Application.Queries.PabEntryScan
                     }
                 }
 
+                row.Image1 = _images.Resolve(row.Image1);
+                row.Image2 = _images.Resolve(row.Image2);
                 return Result<PabEntryScanVm>.Ok(row);
             }
             catch (Exception ex)

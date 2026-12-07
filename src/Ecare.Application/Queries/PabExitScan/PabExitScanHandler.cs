@@ -12,11 +12,13 @@ namespace Ecare.Application.Queries.PabExitScan
     {
         private readonly IConfiguration _cfg;
         private readonly ILogger<PabExitScanHandler> _log;
+        private readonly IProductImageUrlResolver _images;
 
-        public PabExitScanHandler(IConfiguration cfg, ILogger<PabExitScanHandler> log)
+        public PabExitScanHandler(IConfiguration cfg, ILogger<PabExitScanHandler> log, IProductImageUrlResolver images)
         {
             _cfg = cfg;
             _log = log;
+            _images = images;
         }
 
         public async Task<Result<PabExitScanVm>> Handle(
@@ -81,6 +83,8 @@ namespace Ecare.Application.Queries.PabExitScan
                     return Result<PabExitScanVm>.Fail("NO_DATA");
                 }
 
+                row.Produit1Image = _images.Resolve(row.Produit1Image);
+                row.Produit2Image = _images.Resolve(row.Produit2Image);
                 return Result<PabExitScanVm>.Ok(row);
             }
             catch (Exception ex)

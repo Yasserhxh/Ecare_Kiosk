@@ -25,6 +25,10 @@
     <PackageReference Include="Microsoft.Identity.Client" Version="4.61.3" />
   </ItemGroup>
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Ecare.Domain\Ecare.Domain.csproj" />
     <ProjectReference Include="..\Ecare.Shared\Ecare.Shared.csproj" />
   </ItemGroup>

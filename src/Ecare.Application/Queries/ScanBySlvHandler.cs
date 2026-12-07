@@ -22,8 +22,10 @@ public sealed class ScanBySlvHandler : IRequestHandler<ScanBySlvQuery, Result<Sc
     private readonly IUnitOfWork _uow;
     private readonly ServiceManager _signalR;
     private readonly ILogger<ScanBySlvHandler> _log;
+    private readonly IProductImageUrlResolver _images;
 
     public ScanBySlvHandler(
+        IProductImageUrlResolver images,
         IDriverRepository drivers,
         IOrderRepository orders,
         IKioskDriverRepository kioskDrivers,
@@ -34,6 +36,7 @@ public sealed class ScanBySlvHandler : IRequestHandler<ScanBySlvQuery, Result<Sc
         ServiceManager signalR,
         ILogger<ScanBySlvHandler> log)
     {
+        _images = images;
         _drivers = drivers;
         _orders = orders;
         _kioskDrivers = kioskDrivers;
@@ -120,6 +123,6 @@ public sealed class ScanBySlvHandler : IRequestHandler<ScanBySlvQuery, Result<Sc
         const string sql = @"SELECT Id, ImageUrl FROM [dbo].[EcareCiments] WHERE Id IN @ids";
         var cmd = new CommandDefinition(sql, new { ids = productIds }, transaction: uow.Transaction, cancellationToken: ct);
         var results = await uow.Connection.QueryAsync<(int Id, string? ImageUrl)>(cmd);
-        return results.ToDictionary(x => x.Id, x => x.ImageUrl);
+        return results.ToDictionary(x => x.Id, x => _images.Resolve(x.ImageUrl));
     }
 }

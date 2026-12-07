@@ -1,5 +1,7 @@
 ﻿using Azure.Storage.Blobs;
 using Ecare.Api.Endpoints;
+using Microsoft.AspNetCore.RateLimiting;
+using System.Threading.RateLimiting;
 using Ecare.Api.Extensions;
 using Ecare.Api.Security;
 using Ecare.Application;
@@ -82,6 +84,31 @@ try
     builder.Services.AddScoped<IBlobStorageService, BlobStorageService>();
 
     Console.WriteLine("✓ IBlobStorageService registered");
+
+    // Product images live in a private container the browser cannot reach (account firewall):
+    // handlers rewrite EcareCiments.ImageUrl to the /catalog/images proxy of this API.
+    // The public base URL is mandatory (fail fast): SignalR-driven handlers run outside any
+    // HTTP request, so it cannot be derived from the incoming request.
+    builder.Services.AddOptions<ProductImagesOptions>()
+        .Bind(builder.Configuration.GetSection(ProductImagesOptions.SectionName))
+        .ValidateDataAnnotations()
+        .ValidateOnStart();
+    builder.Services.AddScoped<IProductImageUrlResolver, ProductImageUrlResolver>();
+
+    // Anonymous image proxy: cap per client so a scraper cannot hammer the storage account.
+    builder.Services.AddRateLimiter(options =>
+    {
+        options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+        options.AddPolicy(ProductImageRateLimit.PolicyName, httpContext =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = ProductImageRateLimit.PermitLimitPerWindow,
+                    Window = ProductImageRateLimit.Window,
+                    QueueLimit = 0
+                }));
+    });
 
     // ---------------------------------------------------------
     // Swagger
@@ -354,6 +381,7 @@ try
     app.UseSwagger();
     app.UseSwaggerUI();
     app.UseCors(ViteDev);
+    app.UseRateLimiter();
 
     app.UseAuthentication();
     app.UseAuthorization();

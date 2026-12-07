@@ -35,6 +35,32 @@ public sealed class BlobStorageService : IBlobStorageService
     private BlobContainerClient GetContainer()
         => _blobService.GetBlobContainerClient(_options.ContainerName);
 
+    public async Task<ProductImageContent?> OpenProductImageAsync(string blobName, CancellationToken ct = default)
+    {
+        var blob = _blobService
+            .GetBlobContainerClient(ProductImageStorage.ContainerName)
+            .GetBlobClient(blobName);
+
+        try
+        {
+            var response = await blob.DownloadStreamingAsync(cancellationToken: ct);
+            var details = response.Value.Details;
+            var contentType = string.IsNullOrWhiteSpace(details.ContentType)
+                ? ProductImageStorage.GetContentType(blobName)
+                : details.ContentType;
+
+            return new ProductImageContent(
+                response.Value.Content,
+                contentType,
+                details.LastModified,
+                details.ETag.ToString("H"));
+        }
+        catch (RequestFailedException ex) when (ex.Status == StatusCodes.Status404NotFound)
+        {
+            return null;
+        }
+    }
+
     public async Task<BlobUploadResult> UploadAsync(IFormFile file, CancellationToken ct = default)
     {
         if (file is null || file.Length == 0)

@@ -22,8 +22,10 @@ public sealed class PabEntryScanBySlvHandler
     private readonly IUnitOfWork _uow;
     private readonly ServiceManager _signalR;                // ⬅️ inject Azure SignalR
     private readonly ILogger<PabEntryScanBySlvHandler> _log;
+    private readonly IProductImageUrlResolver _images;
 
     public PabEntryScanBySlvHandler(
+        IProductImageUrlResolver images,
         IDriverRepository drivers,
         IOrderRepository orders,
         IOrderItemRepository orderItems,
@@ -32,6 +34,7 @@ public sealed class PabEntryScanBySlvHandler
         ServiceManager signalR,                               // ⬅️ inject here
         ILogger<PabEntryScanBySlvHandler> log)
     {
+        _images = images;
         _drivers = drivers;
         _orders = orders;
         _orderItems = orderItems;
@@ -74,7 +77,7 @@ public sealed class PabEntryScanBySlvHandler
                         it.ProductId,
                         product?.Name,
                         it.Quantity,
-                        product?.ImageUrl,  // assumes your OrderItemDto has imageUrl in this constructor
+                        _images.Resolve(product?.ImageUrl),
                         it.Unite
                     ));
                 }

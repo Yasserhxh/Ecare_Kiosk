@@ -1,3 +1,6 @@
+using Ecare.Domain.ValueObjects;
+using Ecare.Infrastructure.Storage;
+using Azure;
 using Dapper;
 using Ecare.Api.Logging;
 using Ecare.Application.Commands;
@@ -14,6 +17,7 @@ using Ecare.Shared;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Azure.SignalR.Management;
+using Microsoft.Net.Http.Headers;
 using System.Data;
 using System.Diagnostics;
 using System.Text;
@@ -30,6 +34,46 @@ public static class OtherEndpoints
 
         app.MapGet("/catalog/items", async (IMediator m, CancellationToken ct) =>
             await m.Send(new GetCimentsQuery(), ct));
+
+        // Display proxy for product images: the storage account denies all public network
+        // access (403 even with a valid SAS), so the kiosk <img> tags point here and the API
+        // streams the blob. Anonymous like /catalog/items (an <img> cannot send a bearer token);
+        // restricted to the product-images container and validated image names only.
+        app.MapGet("/catalog/images/{blobName}", async (
+            string blobName,
+            IBlobStorageService storage,
+            HttpResponse response,
+            ILoggerFactory loggerFactory,
+            CancellationToken ct) =>
+        {
+            if (!ProductImageStorage.IsValidBlobName(blobName))
+                return Results.NotFound();
+
+            ProductImageContent? image;
+            try
+            {
+                image = await storage.OpenProductImageAsync(blobName, ct);
+            }
+            catch (RequestFailedException ex)
+            {
+                // Storage-side failure (firewall, timeout, auth): logged once here, surfaced as a
+                // bad gateway so the kiosk shows a broken image instead of a 500.
+                loggerFactory.CreateLogger("Catalog.Images")
+                    .LogError(ex, "Blob storage error while reading product image {BlobName} (status {Status}).", blobName, ex.Status);
+                return Results.StatusCode(StatusCodes.Status502BadGateway);
+            }
+
+            if (image is null)
+                return Results.NotFound();
+
+            response.Headers.CacheControl = "public, max-age=86400";
+            response.Headers.XContentTypeOptions = "nosniff";
+            var entityTag = string.IsNullOrEmpty(image.ETag) ? null : new EntityTagHeaderValue(image.ETag);
+            return Results.Stream(image.Stream, image.ContentType, lastModified: image.LastModified, entityTag: entityTag);
+        })
+        .RequireRateLimiting(ProductImageRateLimit.PolicyName)
+        .WithName("GetProductImage")
+        .WithTags("Catalog");
 
         // SignalR negotiate endpoint
         app.MapGet("/signalr/negotiate", async (
