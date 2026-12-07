@@ -17,4 +17,10 @@ public sealed class ProductImagesOptions
     [Required(AllowEmptyStrings = false)]
     [Url]
     public string PublicBaseUrl { get; set; } = DefaultPublicBaseUrl;
+
+    /// <summary>
+    /// Compte de stockage des images (secret) : fourni par appsettings.Secrets.json (hors git) ou par
+    /// la configuration App Service. Absent : le compte BlobStorage du kiosque est utilisé.
+    /// </summary>
+    public string? StorageConnectionString { get; set; }
 }

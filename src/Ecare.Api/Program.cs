@@ -1,4 +1,4 @@
-﻿using Azure.Storage.Blobs;
+using Azure.Storage.Blobs;
 using Ecare.Api.Endpoints;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Threading.RateLimiting;
@@ -36,6 +36,9 @@ using Ecare.Infrastructure.Services.Sync;
 try
 {
     var builder = WebApplication.CreateBuilder(args);
+
+    // Secrets hors git (dépôt public) : fichier local copié dans le package de publication.
+    builder.Configuration.AddJsonFile("appsettings.Secrets.json", optional: true, reloadOnChange: false);
     var cfg = builder.Configuration;
 
     Console.WriteLine("=== Starting Ecare API ===");
@@ -93,6 +96,9 @@ try
         .Bind(builder.Configuration.GetSection(ProductImagesOptions.SectionName))
         .ValidateDataAnnotations()
         .ValidateOnStart();
+    builder.Services.AddSingleton(sp => ProductImageBlobClient.Create(
+        sp.GetRequiredService<IOptions<ProductImagesOptions>>().Value,
+        sp.GetRequiredService<BlobServiceClient>()));
     builder.Services.AddScoped<IProductImageUrlResolver, ProductImageUrlResolver>();
 
     // Anonymous image proxy: cap per client so a scraper cannot hammer the storage account.

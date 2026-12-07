@@ -364,3 +364,6 @@ FodyWeavers.xsd
 *.lscache
 build_output.txt
 test_output.txt
+
+# Secrets locaux (dépôt public) — copiés dans le package de publication uniquement
+**/appsettings.Secrets.json

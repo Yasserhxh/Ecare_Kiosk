@@ -1,4 +1,4 @@
-﻿using Azure;
+using Azure;
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
 using Azure.Storage.Sas;
@@ -12,15 +12,18 @@ using System.IO;
 public sealed class BlobStorageService : IBlobStorageService
 {
     private readonly BlobServiceClient _blobService;
+    private readonly ProductImageBlobClient _imagesAccount;
     private readonly BlobStorageOptions _options;
     private readonly ILogger<BlobStorageService> _log;
 
     public BlobStorageService(
         BlobServiceClient blobService,
+        ProductImageBlobClient imagesAccount,
         IOptions<BlobStorageOptions> options,
         ILogger<BlobStorageService> log)
     {
         _blobService = blobService;
+        _imagesAccount = imagesAccount;
         _options = options.Value;
         _log = log;
 
@@ -37,7 +40,7 @@ public sealed class BlobStorageService : IBlobStorageService
 
     public async Task<ProductImageContent?> OpenProductImageAsync(string blobName, CancellationToken ct = default)
     {
-        var blob = _blobService
+        var blob = _imagesAccount.Client
             .GetBlobContainerClient(ProductImageStorage.ContainerName)
             .GetBlobClient(blobName);
 

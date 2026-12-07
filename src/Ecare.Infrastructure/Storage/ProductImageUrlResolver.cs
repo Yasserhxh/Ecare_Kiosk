@@ -1,4 +1,3 @@
-using Azure.Storage.Blobs;
 using Microsoft.Extensions.Options;
 
 namespace Ecare.Infrastructure.Storage;
@@ -13,9 +12,9 @@ public sealed class ProductImageUrlResolver : IProductImageUrlResolver
     private readonly string _accountHost;
     private readonly string _publicBaseUrl;
 
-    public ProductImageUrlResolver(BlobServiceClient blobServiceClient, IOptions<ProductImagesOptions> options)
+    public ProductImageUrlResolver(ProductImageBlobClient imagesAccount, IOptions<ProductImagesOptions> options)
     {
-        _accountHost = blobServiceClient.Uri.Host;
+        _accountHost = imagesAccount.Client.Uri.Host;
         _publicBaseUrl = options.Value.PublicBaseUrl;
     }
 

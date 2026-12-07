@@ -9,7 +9,7 @@ public class ProductImageUrlResolverTests
     private const string AccountHost = "sagrpdss001wlvmiebfjakfc.blob.core.windows.net";
 
     private static ProductImageUrlResolver Make(string publicBaseUrl)
-        => new(new BlobServiceClient(new Uri("https://" + AccountHost)),
+        => new(ProductImageBlobClient.Create(new ProductImagesOptions(), new BlobServiceClient(new Uri("https://" + AccountHost))),
                Options.Create(new ProductImagesOptions { PublicBaseUrl = publicBaseUrl }));
 
     [Fact]
