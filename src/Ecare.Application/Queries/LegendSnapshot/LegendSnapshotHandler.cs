@@ -87,6 +87,10 @@ public sealed class LegendSnapshotHandler
                     LEFT JOIN dbo.Ecare_Ligne ln
                         ON ln.Nom = lg.Ligne
                     WHERE lg.RFIDCard = @RfidCard
+                      AND ISNULL(lg.Step, 0) < 5
+                      AND ISNULL(lg.AnnulationCommercial, 0) <> 1
+                      AND ISNULL(lg.Status, '') <> 'Canceled'
+                      AND NULLIF(lg.Produit1, '') IS NOT NULL
                     ORDER BY lg.Id DESC;
                     """,
                     new { RfidCard = request.RfidCard },
