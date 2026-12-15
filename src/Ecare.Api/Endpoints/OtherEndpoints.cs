@@ -4,7 +4,9 @@ using Azure;
 using Dapper;
 using Ecare.Api.Logging;
 using Ecare.Application.Commands;
+using Ecare.Application.Commands.AttachCardToVehicle;
 using Ecare.Application.Commands.CreateClientEquipement;
+using Ecare.Application.Vehicles;
 using Ecare.Application.Commands.NewCard.NewClientEquipment;
 //using Ecare.Application.Commands.Logs;
 using Ecare.Application.Commands.UpdateCommercialAnnulation;
@@ -209,6 +211,8 @@ ORDER BY Id DESC;";
             int page,
             int pageSize,
             string? matricule,
+            string? ownerType,
+            bool? withoutCard,
             IDbConnectionFactory factory,
             CancellationToken ct) =>
         {
@@ -223,6 +227,20 @@ ORDER BY Id DESC;";
                 WHERE NULLIF(LTRIM(RTRIM(ISNULL(Matricule, ''))), '') IS NOT NULL
                 """);
             var param = new DynamicParameters();
+
+            // Filtres de la carte permanente : vehicules d'un type, sans carte, actifs.
+            switch (VehicleOwnerRules.ParseType(ownerType))
+            {
+                case VehicleOwnerType.Client:
+                    where.Append(" AND ISNULL(IsClient, 0) = 1 ");
+                    break;
+                case VehicleOwnerType.Transporteur:
+                    where.Append(" AND ISNULL(IsTransporteur, 0) = 1 ");
+                    break;
+            }
+
+            if (withoutCard == true)
+                where.Append(" AND NULLIF(LTRIM(RTRIM(ISNULL(CarteSLV, ''))), '') IS NULL AND ISNULL(Status, '') <> 'INACTIVE' ");
 
             if (!string.IsNullOrWhiteSpace(matricule))
             {
@@ -287,6 +305,10 @@ ORDER BY Id DESC;";
             if (request.PTAC <= 0 || request.TARE <= 0)
                 return Results.BadRequest(new { message = "PTAC et TARE doivent etre saisis en KG et superieurs a 0." });
 
+            var ownerValidation = VehicleOwnerRules.Validate(request.ToOwnerInput());
+            if (ownerValidation.Owner is not { } owner)
+                return Results.BadRequest(new { message = string.Join(" ", ownerValidation.Errors) });
+
             using var conn = factory.Create();
             if (conn.State != ConnectionState.Open)
                 await ((dynamic)conn).OpenAsync(ct);
@@ -318,11 +340,15 @@ ORDER BY Id DESC;";
                     IsTransporteur,
                     IsDriver,
                     TruckType,
-                    CodeTruckSap
+                    CodeTruckSap,
+                    CodeClientSAP,
+                    CodeTransporteurSap,
+                    CodeTransporteurSapCimar,
+                    TransporteurName
                 )
                 VALUES
                 (
-                    '',
+                    ISNULL(@ClientName, ''),
                     '',
                     @Matricule,
                     '',
@@ -330,11 +356,15 @@ ORDER BY Id DESC;";
                     COALESCE(NULLIF(@Status, ''), 'ACTIVE'),
                     @PTAC,
                     @TARE,
-                    0,
-                    0,
+                    @IsClient,
+                    @IsTransporteur,
                     0,
                     @TruckType,
-                    @CodeTruckSap
+                    @CodeTruckSap,
+                    @CodeClientSAP,
+                    @CodeTransporteurSap,
+                    @CodeTransporteurSapCimar,
+                    @TransporteurName
                 );
 
                 SELECT CAST(SCOPE_IDENTITY() AS int);
@@ -348,7 +378,14 @@ ORDER BY Id DESC;";
                     request.TARE,
                     request.TruckType,
                     request.CodeTruckSap,
-                    request.Status
+                    request.Status,
+                    owner.IsClient,
+                    owner.IsTransporteur,
+                    ClientName = owner.ClientName,
+                    CodeClientSAP = owner.CodeClientSap,
+                    owner.CodeTransporteurSap,
+                    owner.CodeTransporteurSapCimar,
+                    owner.TransporteurName
                 }, cancellationToken: ct));
 
             return Results.Created($"/api/vehicules/{id}", new { id, matricule });
@@ -370,6 +407,10 @@ ORDER BY Id DESC;";
 
             if (request.PTAC <= 0 || request.TARE <= 0)
                 return Results.BadRequest(new { message = "PTAC et TARE doivent etre saisis en KG et superieurs a 0." });
+
+            var ownerValidation = VehicleOwnerRules.Validate(request.ToOwnerInput());
+            if (ownerValidation.Owner is not { } owner)
+                return Results.BadRequest(new { message = string.Join(" ", ownerValidation.Errors) });
 
             using var conn = factory.Create();
             if (conn.State != ConnectionState.Open)
@@ -396,7 +437,20 @@ ORDER BY Id DESC;";
                     TARE = @TARE,
                     TruckType = @TruckType,
                     CodeTruckSap = @CodeTruckSap,
-                    Status = COALESCE(NULLIF(@Status, ''), Status)
+                    Status = COALESCE(NULLIF(@Status, ''), Status),
+                    -- Vehicule sans carte : le type est remplace. Ligne deja carte : on n'enleve jamais un flag existant
+                    -- (cartes "Client / transporteur"), on ajoute seulement celui choisi.
+                    IsClient = CASE WHEN @IsClient = 1 THEN 1
+                                    WHEN NULLIF(LTRIM(RTRIM(ISNULL(CarteSLV, ''))), '') IS NULL THEN 0
+                                    ELSE IsClient END,
+                    IsTransporteur = CASE WHEN @IsTransporteur = 1 THEN 1
+                                          WHEN NULLIF(LTRIM(RTRIM(ISNULL(CarteSLV, ''))), '') IS NULL THEN 0
+                                          ELSE IsTransporteur END,
+                    ClientName = CASE WHEN @IsClient = 1 THEN @ClientName ELSE ClientName END,
+                    CodeClientSAP = CASE WHEN @IsClient = 1 THEN @CodeClientSAP ELSE CodeClientSAP END,
+                    CodeTransporteurSap = CASE WHEN @IsTransporteur = 1 THEN @CodeTransporteurSap ELSE CodeTransporteurSap END,
+                    CodeTransporteurSapCimar = CASE WHEN @IsTransporteur = 1 THEN @CodeTransporteurSapCimar ELSE CodeTransporteurSapCimar END,
+                    TransporteurName = CASE WHEN @IsTransporteur = 1 THEN @TransporteurName ELSE TransporteurName END
                 WHERE Id = @Id;
                 """;
 
@@ -408,7 +462,14 @@ ORDER BY Id DESC;";
                 request.TARE,
                 request.TruckType,
                 request.CodeTruckSap,
-                request.Status
+                request.Status,
+                owner.IsClient,
+                owner.IsTransporteur,
+                ClientName = owner.ClientName,
+                CodeClientSAP = owner.CodeClientSap,
+                owner.CodeTransporteurSap,
+                owner.CodeTransporteurSapCimar,
+                owner.TransporteurName
             }, cancellationToken: ct));
 
             if (affected == 0)
@@ -417,6 +478,29 @@ ORDER BY Id DESC;";
             return Results.Ok(new { id, matricule, message = "Vehicule mis a jour avec succes." });
         })
         .RequireAuthorization("Perm:LogisticsData.Write");
+
+        // Nouvelle carte permanente : la carte et le chauffeur sont poses sur la ligne du vehicule choisi
+        // (client / transporteur et infos camion viennent du vehicule).
+        app.MapPost("/api/vehicules/{id:int}/carte", async (
+            int id,
+            AttachCardToVehicleDto card,
+            IMediator mediator,
+            CancellationToken ct) =>
+        {
+            if (id <= 0)
+                return Results.BadRequest(new { message = "Identifiant vehicule invalide." });
+
+            var result = await mediator.Send(new AttachCardToVehicleCommand(id, card ?? new AttachCardToVehicleDto()), ct);
+            var message = string.Join(" ", result.Errors);
+            return result.Outcome switch
+            {
+                AttachCardToVehicleOutcome.Attached => Results.Ok(new { id, message = "Carte permanente creee sur le vehicule." }),
+                AttachCardToVehicleOutcome.VehicleNotFound => Results.NotFound(new { message }),
+                AttachCardToVehicleOutcome.CardAlreadyUsed => Results.Conflict(new { message }),
+                _ => Results.BadRequest(new { message }),
+            };
+        })
+        .RequireAuthorization("Perm:Rfid.Write");
 
         app.MapPut("/api/client-equipements/{id:int}", async (
             int id,
@@ -1729,6 +1813,17 @@ ORDER BY t.RawCardNumber ASC, t.TagId DESC;";
         public string? TruckType { get; set; }
         public string? CodeTruckSap { get; set; }
         public string? Status { get; set; }
+
+        /// <summary>client | transporteur (required).</summary>
+        public string? OwnerType { get; set; }
+        public string? CodeClientSAP { get; set; }
+        public string? ClientName { get; set; }
+        public string? CodeTransporteurSap { get; set; }
+        public string? CodeTransporteurSapCimar { get; set; }
+        public string? TransporteurName { get; set; }
+
+        public VehicleOwnerInput ToOwnerInput() =>
+            new(OwnerType, CodeClientSAP, ClientName, CodeTransporteurSap, CodeTransporteurSapCimar, TransporteurName);
     }
 
     private sealed class CardTagRow
