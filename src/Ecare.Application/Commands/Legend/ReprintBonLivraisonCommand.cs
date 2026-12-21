@@ -382,7 +382,7 @@ public sealed class ReprintBonLivraisonHandler
         if (typeProduit.Equals("SAC", StringComparison.OrdinalIgnoreCase) ||
             typeProduit.Equals("PAL", StringComparison.OrdinalIgnoreCase))
         {
-            var tolerance = expectedNet * 0.02m;
+            var tolerance = expectedNet * 0.01m;
             if ((decimal)net < expectedNet - tolerance || (decimal)net > expectedNet + tolerance)
                 return "NET_WEIGHT_OUT_OF_RANGE";
 

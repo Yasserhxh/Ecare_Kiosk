@@ -257,8 +257,8 @@ public sealed class UpdateSecondWeightHandler
                 return Result<UpdateSecondWeightResult>.Fail("ORDER_QUANTITY_MISSING");
             }
 
-            // 2% tolerance for SAC/PAL bagged products.
-            var tolerance = expected * 0.02m;
+            // 1% tolerance for SAC/PAL bagged products.
+            var tolerance = expected * 0.01m;
 
             var minAllowed = expected - tolerance;
             var maxAllowed = expected + tolerance;
